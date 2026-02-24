@@ -737,6 +737,98 @@ function getCurrentLevel(n) {
 }
 function getNextLevel(n) {
   for (let i = 0; i < LEVELS.length - 1; i++) if (n <= LEVELS[i].max) return LEVELS[i+1];
+  // VAULT LIST
+  if (screen === "vault") {
+    const grouped = LEVELS.map(lv => ({
+      ...lv,
+      words: learnedWords.filter(w => w.rank >= lv.min && w.rank <= lv.max)
+    })).filter(lv => lv.words.length > 0);
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {drawerOpen && <Drawer />}
+        <nav className="nav">
+          <div className="logo">Bringlese Vocab</div>
+          <button className="hamburger" onClick={() => setDrawerOpen(true)}><span /><span /><span /></button>
+        </nav>
+        <div className="screen">
+          <button className="back-btn" onClick={() => setScreen("dashboard")}>← Torna alla dashboard</button>
+          <div className="vault-header">
+            <div className="vault-title">📖 Il mio vocabolario</div>
+          </div>
+          <div className="vault-count">{learnedCount} parole imparate</div>
+
+          {learnedCount === 0 ? (
+            <div className="vault-empty">
+              <div className="vault-empty-emoji">📭</div>
+              <div className="vault-empty-text">Non hai ancora imparato nessuna parola.<br/>Inizia una sessione di Learn!</div>
+            </div>
+          ) : (
+            grouped.map(lv => (
+              <div key={lv.name} className="vault-level-section">
+                <div className="vault-level-heading">
+                  <div className="vault-level-emoji">{lv.emoji}</div>
+                  <div className="vault-level-name">{lv.name}</div>
+                  <div className="vault-level-count">{lv.words.length} parole</div>
+                </div>
+                <div className="vault-grid">
+                  {lv.words.sort((a,b) => a.rank - b.rank).map((w, i) => {
+                    const allWords = grouped.flatMap(g => g.words.sort((a,b) => a.rank - b.rank));
+                    const globalIdx = allWords.findIndex(x => x.rank === w.rank && x.en === w.en);
+                    return (
+                      <div key={w.rank + w.en} className="vault-card" onClick={() => { setVaultWord(w); setVaultIndex(globalIdx); setScreen("vault-detail"); }}>
+                        <div className="vault-card-word">{w.en}</div>
+                        <div className="vault-card-it">{w.it}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // VAULT DETAIL
+  if (screen === "vault-detail") {
+    const allWords = learnedWords.slice().sort((a,b) => a.rank - b.rank);
+    const w = allWords[vaultIndex] || vaultWord;
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {drawerOpen && <Drawer />}
+        <nav className="nav">
+          <div className="logo">Bringlese Vocab</div>
+          <button className="hamburger" onClick={() => setDrawerOpen(true)}><span /><span /><span /></button>
+        </nav>
+        <div className="screen">
+          <button className="back-btn" onClick={() => setScreen("vault")}>← Torna al vocabolario</button>
+          <div className="vault-nav">
+            <button className="vault-nav-btn" disabled={vaultIndex === 0} onClick={() => setVaultIndex(i => i - 1)}>← Precedente</button>
+            <span className="vault-nav-counter">{vaultIndex + 1} / {allWords.length}</span>
+            <button className="vault-nav-btn" disabled={vaultIndex >= allWords.length - 1} onClick={() => setVaultIndex(i => i + 1)}>Prossima →</button>
+          </div>
+          {w && (
+            <div className="vault-detail-card">
+              <div className="word-tag">Parola #{w.rank}</div>
+              <div className="english-word">{w.en}</div>
+              <div className="ipa">{w.ipa}</div>
+              <button className="audio-btn" onClick={() => playAudio(w.en)}>🔊 Ascolta la pronuncia</button>
+              <div className="divider" />
+              <div className="italian-word">Significato: <strong>{w.it}</strong></div>
+              <div className="example-box">
+                <div className="example-en">{w.ex_en}</div>
+                <div className="example-it">{w.ex_it}</div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+
   return null;
 }
 
@@ -764,6 +856,9 @@ function loadState() {
     const s = localStorage.getItem("bringlese_v1");
     return s ? JSON.parse(s) : null;
   } catch { return null; }
+}
+function todayStr() {
+  return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
 }
 function saveState(state) {
   try { localStorage.setItem("bringlese_v1", JSON.stringify(state)); } catch {}
@@ -931,6 +1026,33 @@ const css = `
   .session-complete h2{font-weight:800;font-size:1.8rem;margin-bottom:8px;}
   .session-complete p{color:var(--gray);font-size:.95rem;margin-bottom:32px;}
 
+
+  /* VAULT */
+  .vault-header{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:24px;}
+  .vault-title{font-weight:800;font-size:1.6rem;}
+  .vault-count{color:var(--gray);font-size:.9rem;margin-bottom:32px;align-self:flex-start;}
+  .vault-level-section{width:100%;margin-bottom:32px;}
+  .vault-level-heading{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.07);}
+  .vault-level-emoji{font-size:1.4rem;}
+  .vault-level-name{font-weight:700;font-size:1rem;}
+  .vault-level-count{font-size:.78rem;color:var(--gray);margin-left:auto;}
+  .vault-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;}
+  .vault-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:18px 16px;cursor:pointer;transition:all .2s;text-align:center;}
+  .vault-card:hover{background:rgba(255,255,255,.1);transform:translateY(-2px);border-color:rgba(65,143,222,.4);}
+  .vault-card-word{font-weight:800;font-size:1.2rem;margin-bottom:4px;}
+  .vault-card-it{font-size:.75rem;color:var(--gray);line-height:1.3;}
+  .vault-empty{text-align:center;padding:60px 0;color:var(--gray);}
+  .vault-empty-emoji{font-size:3rem;margin-bottom:16px;}
+  .vault-empty-text{font-size:1rem;}
+
+  /* VAULT DETAIL */
+  .vault-detail-card{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:44px 48px;text-align:center;margin-bottom:16px;}
+  .vault-nav{display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:16px;}
+  .vault-nav-btn{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:var(--white);border-radius:10px;padding:8px 18px;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .2s;}
+  .vault-nav-btn:hover:not(:disabled){background:rgba(255,255,255,.14);}
+  .vault-nav-btn:disabled{opacity:.25;cursor:not-allowed;}
+  .vault-nav-counter{font-size:.85rem;color:var(--gray);}
+
   @media(max-width:600px){
     .cards-row{grid-template-columns:1fr;}
     .english-word{font-size:2.8rem;}
@@ -952,6 +1074,7 @@ export default function App() {
   const [dailyGoal, setDailyGoal]     = useState(saved?.dailyGoal || 5);
   const [audioEnabled, setAudioEnabled] = useState(saved?.audioEnabled ?? true);
   const [learnedWords, setLearnedWords] = useState(saved?.learnedWords || []);
+  const [streakDays, setStreakDays]     = useState(saved?.streakDays || []);
   const [drawerOpen, setDrawerOpen]   = useState(false);
   const [levelsOpen, setLevelsOpen]   = useState(true);
   const [showGoalPicker, setShowGoalPicker] = useState(false);
@@ -975,11 +1098,13 @@ export default function App() {
   const [revBtnLabel, setRevBtnLabel] = useState("Conferma →");
 
   const reviewInputRef = useRef(null);
+  const [vaultWord, setVaultWord]     = useState(null);
+  const [vaultIndex, setVaultIndex]   = useState(0);
 
   // Persist whenever key state changes
   useEffect(() => {
-    saveState({ studentName, dailyGoal, audioEnabled, learnedWords });
-  }, [studentName, dailyGoal, audioEnabled, learnedWords]);
+    saveState({ studentName, dailyGoal, audioEnabled, learnedWords, streakDays });
+  }, [studentName, dailyGoal, audioEnabled, learnedWords, streakDays]);
 
   // Inject CSS once
   useEffect(() => {
@@ -1034,6 +1159,10 @@ export default function App() {
     setLearnedWords(prev => [...prev, newWord]);
     const newToday = learnedToday + 1;
     setLearnedToday(newToday);
+    if (newToday >= dailyGoal) {
+      const today = todayStr();
+      setStreakDays(prev => prev.includes(today) ? prev : [...prev, today]);
+    }
     setTimeout(() => {
       if (newToday >= dailyGoal || learnPos + 1 >= learnQueue.length) {
         setLearnBtnState("done");
@@ -1160,9 +1289,37 @@ export default function App() {
   }
 
   // ── RENDER HELPERS ───────────────────────────────────────────────────────────
+  // Dynamic streak — last 7 days
   const dayLabels = ["L","M","M","G","V","S","D"];
-  // Simple static streak display (can be made dynamic later)
-  const streakClasses = ["s-missed","s-done","s-done","s-done","s-done","s-today",""];
+  function getStreakData() {
+    const today = new Date();
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() - 6 + i);
+      const dateStr = d.toISOString().slice(0, 10);
+      const isToday = i === 6;
+      const done = streakDays.includes(dateStr);
+      const isPast = i < 6;
+      let cls = "";
+      if (isToday && done) cls = "s-done";
+      else if (isToday)    cls = "s-today";
+      else if (done)       cls = "s-done";
+      else if (isPast)     cls = "s-missed";
+      return { label: ["L","M","M","G","V","S","D"][d.getDay() === 0 ? 6 : d.getDay() - 1], cls };
+    });
+  }
+  const streakData = getStreakData();
+  const currentStreak = (() => {
+    let count = 0;
+    const today = new Date();
+    for (let i = 0; i <= 365; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      if (streakDays.includes(d.toISOString().slice(0, 10))) count++;
+      else break;
+    }
+    return count;
+  })();
 
   // ── DRAWER ───────────────────────────────────────────────────────────────────
   function Drawer() {
@@ -1228,6 +1385,15 @@ export default function App() {
                 })}
               </div>
             )}
+          </div>
+
+
+          {/* Word Vault */}
+          <div className="drawer-section">
+            <button className="setting-row" style={{width:"100%",cursor:"pointer",border:"none",background:"none",color:"var(--white)",textAlign:"left"}} onClick={() => { setDrawerOpen(false); setScreen("vault"); }}>
+              <span style={{fontWeight:600}}>📖 Il mio vocabolario</span>
+              <span style={{color:"var(--yellow)",fontWeight:700,fontSize:".85rem"}}>{learnedCount} parole →</span>
+            </button>
           </div>
 
           {/* Settings */}
@@ -1347,7 +1513,7 @@ export default function App() {
         <div className="logo">Bringlese Vocab</div>
         <div className="nav-right">
           <div className="nav-stats">
-            <div className="stat">🔥 <strong>5</strong>&nbsp;giorni</div>
+            <div className="stat">🔥 <strong>{currentStreak}</strong>&nbsp;{currentStreak === 1 ? "giorno" : "giorni"}</div>
             <div className="stat">⭐ <strong>{currentLevel.emoji} {currentLevel.name}</strong></div>
             <div className="stat">📚 <strong>{learnedCount}</strong> parole</div>
           </div>
@@ -1392,8 +1558,8 @@ export default function App() {
             <span>{levelPct()}%</span>
           </div>
           <div className="streak-row">
-            {dayLabels.map((d, i) => (
-              <div key={i} className={`streak-day ${streakClasses[i]}`}>{d}</div>
+            {streakData.map((d, i) => (
+              <div key={i} className={`streak-day ${d.cls}`}>{d.label}</div>
             ))}
           </div>
         </div>
@@ -1528,6 +1694,98 @@ export default function App() {
       </div>
     );
   }
+
+  // VAULT LIST
+  if (screen === "vault") {
+    const grouped = LEVELS.map(lv => ({
+      ...lv,
+      words: learnedWords.filter(w => w.rank >= lv.min && w.rank <= lv.max)
+    })).filter(lv => lv.words.length > 0);
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {drawerOpen && <Drawer />}
+        <nav className="nav">
+          <div className="logo">Bringlese Vocab</div>
+          <button className="hamburger" onClick={() => setDrawerOpen(true)}><span /><span /><span /></button>
+        </nav>
+        <div className="screen">
+          <button className="back-btn" onClick={() => setScreen("dashboard")}>← Torna alla dashboard</button>
+          <div className="vault-header">
+            <div className="vault-title">📖 Il mio vocabolario</div>
+          </div>
+          <div className="vault-count">{learnedCount} parole imparate</div>
+
+          {learnedCount === 0 ? (
+            <div className="vault-empty">
+              <div className="vault-empty-emoji">📭</div>
+              <div className="vault-empty-text">Non hai ancora imparato nessuna parola.<br/>Inizia una sessione di Learn!</div>
+            </div>
+          ) : (
+            grouped.map(lv => (
+              <div key={lv.name} className="vault-level-section">
+                <div className="vault-level-heading">
+                  <div className="vault-level-emoji">{lv.emoji}</div>
+                  <div className="vault-level-name">{lv.name}</div>
+                  <div className="vault-level-count">{lv.words.length} parole</div>
+                </div>
+                <div className="vault-grid">
+                  {lv.words.sort((a,b) => a.rank - b.rank).map((w, i) => {
+                    const allWords = grouped.flatMap(g => g.words.sort((a,b) => a.rank - b.rank));
+                    const globalIdx = allWords.findIndex(x => x.rank === w.rank && x.en === w.en);
+                    return (
+                      <div key={w.rank + w.en} className="vault-card" onClick={() => { setVaultWord(w); setVaultIndex(globalIdx); setScreen("vault-detail"); }}>
+                        <div className="vault-card-word">{w.en}</div>
+                        <div className="vault-card-it">{w.it}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // VAULT DETAIL
+  if (screen === "vault-detail") {
+    const allWords = learnedWords.slice().sort((a,b) => a.rank - b.rank);
+    const w = allWords[vaultIndex] || vaultWord;
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {drawerOpen && <Drawer />}
+        <nav className="nav">
+          <div className="logo">Bringlese Vocab</div>
+          <button className="hamburger" onClick={() => setDrawerOpen(true)}><span /><span /><span /></button>
+        </nav>
+        <div className="screen">
+          <button className="back-btn" onClick={() => setScreen("vault")}>← Torna al vocabolario</button>
+          <div className="vault-nav">
+            <button className="vault-nav-btn" disabled={vaultIndex === 0} onClick={() => setVaultIndex(i => i - 1)}>← Precedente</button>
+            <span className="vault-nav-counter">{vaultIndex + 1} / {allWords.length}</span>
+            <button className="vault-nav-btn" disabled={vaultIndex >= allWords.length - 1} onClick={() => setVaultIndex(i => i + 1)}>Prossima →</button>
+          </div>
+          {w && (
+            <div className="vault-detail-card">
+              <div className="word-tag">Parola #{w.rank}</div>
+              <div className="english-word">{w.en}</div>
+              <div className="ipa">{w.ipa}</div>
+              <button className="audio-btn" onClick={() => playAudio(w.en)}>🔊 Ascolta la pronuncia</button>
+              <div className="divider" />
+              <div className="italian-word">Significato: <strong>{w.it}</strong></div>
+              <div className="example-box">
+                <div className="example-en">{w.ex_en}</div>
+                <div className="example-it">{w.ex_it}</div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
 
   return null;
 }
